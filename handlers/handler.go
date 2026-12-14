@@ -69,9 +69,12 @@ func (handler Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     if err != nil {
         switch e := err.(type) {
         case Error:
-            log.Printf("\"%s %s\" %d: %s\n", r.Method, r.URL, e.Status(), e)
+            if e.Status() >= http.StatusInternalServerError {
+                log.Printf("HTTP %d: %v", e.Status(), e)
+            }
             errorHandler(w, r, e.Status())
         default:
+            log.Printf("HTTP 500: %v", err)
             http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
         }
     }

@@ -11,7 +11,7 @@ import (
 
 func openDB(t *testing.T, path string) *db.Database {
 	t.Helper()
-	database, err := db.InitDB(&db.Config{Path: path})
+	database, err := db.InitDB(path)
 	if err != nil {
 		t.Fatal(err)
 	}

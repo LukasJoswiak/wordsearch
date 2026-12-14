@@ -19,11 +19,11 @@ type Database struct {
 	db *sql.DB
 }
 
-func InitDB(config *Config) (*Database, error) {
-	if config == nil || config.Path == "" {
-		return nil, errors.New("database.path is required")
+func InitDB(dbPath string) (*Database, error) {
+	if dbPath == "" {
+		return nil, errors.New("database path is required")
 	}
-	path, err := filepath.Abs(config.Path)
+	path, err := filepath.Abs(dbPath)
 	if err != nil {
 		return nil, err
 	}
