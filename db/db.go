@@ -1,135 +1,61 @@
 package db
 
 import (
-    "database/sql"
-    "log"
-    "os"
-    "time"
+	"database/sql"
+	_ "embed"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
 )
 
-type DBError struct {
-    QueryString string
-    Err error
-}
-
-func (dbe DBError) Error() string {
-    if dbe.Err != nil {
-        return dbe.Err.Error()
-    }
-    return ""
-}
-
-func (dbe DBError) Query() string {
-    return dbe.QueryString
-}
+//go:embed schema.sql
+var schema string
 
 type Database struct {
-    db *sql.DB
+	db *sql.DB
 }
 
 func InitDB(config *Config) (*Database, error) {
-    dbUser := os.Getenv("DB_USER")
-    if len(dbUser) == 0 {
-        log.Fatal("missing DB_USER environment variable")
-    }
-    dbPassword := os.Getenv("DB_PASSWORD")
-    if len(dbPassword) == 0 {
-        log.Fatal("missing DB_PASSWORD environment variable")
-    }
-    db, err := sql.Open("mysql", dbUser + ":" + dbPassword + "@/")
-    if err != nil {
-        log.Fatal(err)
-    }
+	if config == nil || config.Path == "" {
+		return nil, errors.New("database.path is required")
+	}
+	path, err := filepath.Abs(config.Path)
+	if err != nil {
+		return nil, err
+	}
+	// Create new databases with private permissions before SQLite opens them.
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0600)
+	if err != nil {
+		return nil, err
+	}
+	if err := file.Close(); err != nil {
+		return nil, err
+	}
 
-    CreateDatabase(db, config.DatabaseName)
-    db.Close()
-
-    // Specify database name in DSN to prevent issues with connection pools.
-    db, err = sql.Open("mysql", dbUser + ":" + dbPassword + "@/" + config.DatabaseName)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    err = db.Ping()
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    db.SetMaxOpenConns(25)
-    db.SetMaxIdleConns(25)
-    db.SetConnMaxLifetime(time.Minute * 5)
-
-    database := &Database{db}
-    database.CreateTables()
-
-    return database, nil
-}
-
-func CreateDatabase(db *sql.DB, database string) {
-    createDatabase := "CREATE DATABASE IF NOT EXISTS " + database + " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
-
-    _, err := db.Exec(createDatabase)
-    if err != nil {
-        log.Fatal(err)
-    }
-}
-
-func (db *Database) DropDatabase(database string) {
-    dropDatabase := "DROP DATABASE " + database
-
-    _, err := db.db.Exec(dropDatabase)
-    if err != nil {
-        log.Fatal(err)
-    }
-}
-
-func (db *Database) CreateTables() {
-    createPuzzles := `
-        CREATE TABLE IF NOT EXISTS puzzles (
-            id INT NOT NULL AUTO_INCREMENT,
-            url VARCHAR(32) NOT NULL,
-            view_url VARCHAR(32) NOT NULL,
-            data TEXT,
-            type TINYINT NOT NULL,
-            datetime DATETIME NOT NULL,
-            PRIMARY KEY (id)
-        )
-    `
-
-    createWords := `
-        CREATE TABLE IF NOT EXISTS words (
-            id INT NOT NULL AUTO_INCREMENT,
-            word VARCHAR(255) NOT NULL UNIQUE,
-            PRIMARY KEY (id)
-        )
-    `
-
-    createPuzzleWords := `
-        CREATE TABLE IF NOT EXISTS puzzle_words (
-            word_id INT,
-            puzzle_id INT,
-            PRIMARY KEY (word_id, puzzle_id),
-            FOREIGN KEY (word_id) REFERENCES words(id),
-            FOREIGN KEY (puzzle_id) REFERENCES puzzles(id)
-        )
-    `
-
-    _, err := db.db.Exec(createPuzzles)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    _, err = db.db.Exec(createWords)
-    if err != nil {
-        log.Fatal(err)
-    }
-
-    _, err = db.db.Exec(createPuzzleWords)
-    if err != nil {
-        log.Fatal(err)
-    }
+	// Apply connection-local pragmas even when database/sql reconnects.
+	dsn := url.URL{
+		Scheme: "file",
+		Path:   filepath.ToSlash(path),
+		RawQuery: "_pragma=foreign_keys(1)" +
+			"&_pragma=busy_timeout(5000)" +
+			"&_pragma=journal_mode(WAL)",
+	}
+	conn, err := sql.Open("sqlite", dsn.String())
+	if err != nil {
+		return nil, err
+	}
+	conn.SetMaxOpenConns(1)
+	if _, err := conn.Exec(schema); err != nil {
+		conn.Close()
+		return nil, fmt.Errorf("initialize SQLite database: %w", err)
+	}
+	return &Database{db: conn}, nil
 }
 
 func (db *Database) Close() error {
-    return db.db.Close()
+	return db.db.Close()
 }

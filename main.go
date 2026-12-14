@@ -10,7 +10,6 @@ import (
 
     "github.com/gorilla/mux"
     ghandlers "github.com/gorilla/handlers"
-    _ "github.com/go-sql-driver/mysql"
 
     "github.com/LukasJoswiak/wordsearch/app"
     "github.com/LukasJoswiak/wordsearch/config"

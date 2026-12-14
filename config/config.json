@@ -1,6 +1,6 @@
 {
     "database": {
-        "databaseName": "wordsearch"
+        "path": "wordsearch.db"
     },
     "port": 8080,
     "logFile": "access.log",

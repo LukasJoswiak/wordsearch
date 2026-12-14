@@ -1,5 +1,5 @@
 package db
 
 type Config struct {
-    DatabaseName string `json:"databaseName"`
+	Path string `json:"path"`
 }

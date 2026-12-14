@@ -5,5 +5,9 @@ wordsearch
 access.log
 error.log
 
+# SQLite databases and journals
+*.db
+*.db-*
+
 # Metadata
 .DS_Store
