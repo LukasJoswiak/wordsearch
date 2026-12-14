@@ -3,12 +3,11 @@ package handlers
 import (
     "log"
     "net/http"
-    "path/filepath"
-    "runtime"
 
     "github.com/gorilla/mux"
 
     "github.com/LukasJoswiak/wordsearch/app"
+    "github.com/LukasJoswiak/wordsearch/assets"
 )
 
 type Error interface {
@@ -35,14 +34,9 @@ func New(app *app.App) *Environment {
 }
 
 func (env *Environment) Init(r *mux.Router) {
-    var _, b, _, _ = runtime.Caller(0)
-    var basepath = filepath.Dir(b)
-
-    staticFileDirectory := http.Dir(filepath.Join(basepath, "../assets"))
-    staticFileHandler := http.StripPrefix("/static/", http.FileServer(staticFileDirectory))
-    r.PathPrefix("/static/").Handler(staticFileHandler).Methods("GET")
-
-    r.Handle("/favicon.ico", Handler{env.faviconHandler})
+    files := http.FileServerFS(assets.Files)
+    r.PathPrefix("/static/").Handler(http.StripPrefix("/static/", files)).Methods("GET")
+    r.Handle("/favicon.ico", files)
 
     r.Handle("/", Handler{env.homeHandler}).Methods("GET")
     r.Handle("/p/{url:[0-9]+}", Handler{env.solvePuzzleHandler}).Methods("GET")

@@ -3,32 +3,26 @@ package handlers
 import (
     "html/template"
     "net/http"
-    "path/filepath"
-    "runtime"
 
     "github.com/gorilla/mux"
+
+    "github.com/LukasJoswiak/wordsearch/templates"
 )
 
-var _, b, _, _ = runtime.Caller(0)
-var path = filepath.Dir(b)
-var templatePath = filepath.Join(path, "../templates")
-var basePath = filepath.Join(templatePath, "base.html")
+func parsePage(name string) *template.Template {
+    return template.Must(template.ParseFS(templates.Files, name+".html", "base.html"))
+}
 
-var templates = map[string]*template.Template{
-    "home": template.Must(template.ParseFiles(
-        filepath.Join(templatePath, "home.html"), basePath)),
-    "puzzle": template.Must(template.ParseFiles(
-        filepath.Join(templatePath, "puzzle.html"), basePath)),
-    "view_puzzle": template.Must(template.ParseFiles(
-        filepath.Join(templatePath, "view_puzzle.html"), basePath)),
-    "edit_puzzle": template.Must(template.ParseFiles(
-        filepath.Join(templatePath, "edit_puzzle.html"), basePath)),
-    "error": template.Must(template.ParseFiles(
-        filepath.Join(templatePath,  "error.html"), basePath)),
+var pages = map[string]*template.Template{
+    "home": parsePage("home"),
+    "puzzle": parsePage("puzzle"),
+    "view_puzzle": parsePage("view_puzzle"),
+    "edit_puzzle": parsePage("edit_puzzle"),
+    "error": parsePage("error"),
 }
 
 func renderTemplate(w http.ResponseWriter, tmpl string, data map[string]interface{}) error {
-    err := templates[tmpl].ExecuteTemplate(w, "base", data)
+    err := pages[tmpl].ExecuteTemplate(w, "base", data)
     if err != nil {
         return err
     }
@@ -121,11 +115,6 @@ func (env *Environment) editPuzzleHandler(w http.ResponseWriter, r *http.Request
         return StatusError{500, err}
     }
 
-    return nil
-}
-
-func (env *Environment) faviconHandler(w http.ResponseWriter, r *http.Request) error {
-    http.ServeFile(w, r, filepath.Join(path, "../assets/favicon.ico"))
     return nil
 }
 
